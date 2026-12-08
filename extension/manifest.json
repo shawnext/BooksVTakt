@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Книги в такт",
+  "version": "1.0.1",
+  "minimum_chrome_version": "120",
+  "description": "Подсвечивает фрагмент книги, который сейчас звучит в плеере Яндекс Книг.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Показать или скрыть текст аудиокниги" },
+  "background": { "service_worker": "action.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://books.yandex.ru/*"],
+      "js": ["books.js", "reader.js", "panel.js", "content.js"],
+      "css": ["lyrics.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
