@@ -15,7 +15,9 @@ class YbrPanel {
     const heading = ybrElement("div", "ybr-heading");
     this.title = ybrElement("div", "ybr-title");
     this.meta = ybrElement("div", "ybr-meta");
-    heading.append(this.title, this.meta);
+    this.state = ybrElement("div", "ybr-state");
+    this.state.setAttribute("role", "status");
+    heading.append(this.title, this.meta, this.state);
     this.resume = ybrElement("button", "ybr-resume", "К озвучке");
     this.resume.type = "button";
     this.resume.hidden = true;
@@ -23,7 +25,7 @@ class YbrPanel {
       this.follow = true;
       this.resume.hidden = true;
       this.viewport.focus({ preventScroll: true });
-      this.center(false);
+      this.center(true);
     };
     this.closeButton = ybrElement("button", "ybr-close", "×");
     this.closeButton.type = "button";
@@ -36,10 +38,15 @@ class YbrPanel {
     this.viewport.tabIndex = 0;
     this.viewport.setAttribute("aria-label", "Текст главы");
     this.lines = ybrElement("div", "ybr-lines");
+    this.marker = ybrElement("span", "ybr-marker");
+    this.marker.setAttribute("aria-hidden", "true");
+    this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     this.viewport.append(this.lines);
     const detach = () => {
-      if (!this.spoken) return;
+      if (!this.follow || this.viewport.hidden) return;
+      this.viewport.scrollTo({ top: this.viewport.scrollTop, behavior: "instant" });
       this.follow = false;
+      this.target = undefined;
       this.resume.hidden = false;
     };
     this.viewport.addEventListener("wheel", detach, { passive: true });
@@ -100,6 +107,7 @@ class YbrPanel {
     if (key !== this.geometry) {
       this.geometry = key;
       ["left", "top", "width", "height"].forEach((name, i) => this.root.style[name] = geometry[i] + "px");
+      if (this.spoken) this.positionMarker(false);
       if (this.follow) this.center(false);
     }
   }
@@ -115,8 +123,16 @@ class YbrPanel {
 
   clearHighlight() {
     CSS.highlights.delete("ybr-spoken");
+    this.motion?.cancel();
+    this.marker.hidden = true;
     this.spoken?.row.removeAttribute("aria-current");
     this.spoken = null;
+    this.preview = null;
+    this.target = undefined;
+  }
+
+  recognition(message) {
+    if (this.state.textContent !== message) this.state.textContent = message;
   }
 
   status(message, { retry = false, url = "" } = {}) {
@@ -130,29 +146,95 @@ class YbrPanel {
     if (url) this.link.href = url;
   }
 
-  show(source, cfi) {
-    const newChapter = this.chapter?.source !== source;
-    if (newChapter) this.chapter = new YbrReader.Chapter(source, this.lines);
+  show(chapter) {
     this.clearHighlight();
-    this.spoken = this.chapter.highlight(cfi);
-    if (!this.spoken) return false;
+    this.chapter = chapter;
+    const fragment = document.createDocumentFragment();
+    for (const text of chapter.lines) fragment.append(ybrElement("p", "ybr-line", text));
+    this.lines.replaceChildren(fragment, this.marker);
     this.notice.hidden = true;
     this.viewport.hidden = false;
-    this.resume.hidden = this.follow;
-    this.spoken.row.setAttribute("aria-current", "true");
-    CSS.highlights.set("ybr-spoken", new Highlight(this.spoken.range));
-    if (this.follow) this.center(!newChapter);
-    return true;
+    this.follow = true;
+    this.resume.hidden = true;
+    this.viewport.scrollTop = 0;
+  }
+
+  rangeAt(index) {
+    const { line, start, end } = this.chapter.words[index];
+    const node = this.lines.children[line].firstChild;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    return range;
+  }
+
+  // An elapsed-time estimate may position the viewport before Vosk hears
+  // enough words. Only a recognized phrase gets a visible highlight.
+  position(index, animate = false) {
+    this.preview = this.rangeAt(index);
+    if (this.follow) this.center(animate);
+  }
+
+  highlight(index) {
+    const range = this.rangeAt(index);
+    const moving = !!this.spoken;
+    const row = range.startContainer.parentElement;
+    if (row !== this.spoken?.row) {
+      this.spoken?.row.removeAttribute("aria-current");
+      row.setAttribute("aria-current", "true");
+    }
+    this.spoken = { range, row };
+    CSS.highlights.set("ybr-spoken", new Highlight(range));
+    this.recognition("");
+    this.positionMarker(moving);
+    if (this.follow) this.center(moving);
+  }
+
+  positionMarker(animate) {
+    const rects = this.spoken.range.getClientRects();
+    const marker = this.marker;
+    const previous = animate && !marker.hidden && !this.reducedMotion.matches
+      ? marker.getBoundingClientRect() : null;
+    this.motion?.cancel();
+    // Wrapped words need the browser's native multi-rectangle highlight.
+    marker.hidden = rects.length !== 1;
+    this.lines.classList.toggle("ybr-wrapped", marker.hidden);
+    if (marker.hidden) return;
+
+    // Keep coordinates in the scrolling text. The marker travels with the
+    // line, including during a smooth scroll or manual reading.
+    const bounds = this.lines.getBoundingClientRect();
+    const box = (rect, pad) => ({
+      transform: `translate(${rect.left - bounds.left - pad}px, ${rect.top - bounds.top}px)`,
+      width: `${rect.width + 2 * pad}px`,
+      height: `${rect.height}px`
+    });
+    const target = box(rects[0], 2);
+    Object.assign(marker.style, target);
+    if (!previous) return;
+    const from = box(previous, 0);
+    const sameLine = Math.abs(previous.top - rects[0].top) < rects[0].height / 2;
+    // Fade at line breaks so the marker never sweeps across unrelated words.
+    const frames = sameLine ? [from, target] : [
+      { ...from, opacity: 1 }, { ...from, opacity: 0, offset: 0.45 },
+      { ...target, opacity: 0, offset: 0.45 }, { ...target, opacity: 1 }
+    ];
+    this.motion = marker.animate(frames, {
+      duration: sameLine ? 150 : 170, easing: sameLine ? "cubic-bezier(.25,.7,.25,1)" : "linear"
+    });
   }
 
   center(animate) {
-    if (!this.spoken || this.viewport.hidden) return;
-    const rect = this.spoken.range.getBoundingClientRect();
+    const range = this.spoken?.range || this.preview;
+    if (!range || this.viewport.hidden) return;
+    const rect = range.getBoundingClientRect();
     const view = this.viewport.getBoundingClientRect();
-    const inset = Math.max(view.height * 0.13, (view.height - rect.height) * 0.45);
-    const delta = rect.top - view.top - inset;
-    const smooth = animate && Math.abs(delta) < view.height && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.viewport.scrollTo({ top: this.viewport.scrollTop + delta, behavior: smooth ? "smooth" : "instant" });
+    const target = this.viewport.scrollTop + rect.top - view.top - (view.height - rect.height) * 0.45;
+    // Don't restart an in-flight smooth scroll for every word on the same line.
+    if (animate && Math.abs(target - this.target) < 2) return;
+    this.target = target;
+    const smooth = animate && !this.reducedMotion.matches;
+    this.viewport.scrollTo({ top: target, behavior: smooth ? "smooth" : "instant" });
   }
 
   close() {

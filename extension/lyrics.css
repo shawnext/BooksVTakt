@@ -30,7 +30,7 @@ button.ybr-toggle[aria-pressed="true"] { color: #261b12; border-color: #ffce9f; 
   left: -16000px !important;
   top: 0 !important;
   width: 1180px !important;
-  height: 780px !important;
+  height: 3200px !important;
   visibility: hidden !important;
   pointer-events: none !important;
   border: 0 !important;
@@ -79,7 +79,14 @@ button.ybr-toggle[aria-pressed="true"] { color: #261b12; border-color: #ffce9f; 
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#ybr-panel .ybr-meta { color: #cab9a8; font-size: 13px; font-variant-numeric: tabular-nums; }
+#ybr-panel .ybr-meta, #ybr-panel .ybr-state {
+  display: inline;
+  color: #cab9a8;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#ybr-panel .ybr-state { color: var(--ybr-accent); }
+#ybr-panel .ybr-meta:not(:empty) + .ybr-state:not(:empty)::before { content: "  ·  "; }
 #ybr-panel.ybr-full .ybr-title { display: none; }
 #ybr-panel button, #ybr-panel a { color: inherit; font: inherit; cursor: pointer; }
 #ybr-panel button { border: 0; }
@@ -112,6 +119,8 @@ button.ybr-toggle[aria-pressed="true"] { color: #261b12; border-color: #ffce9f; 
   mask-image: linear-gradient(to bottom, transparent, black 7%, black 93%, transparent);
 }
 #ybr-panel .ybr-lines {
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   max-width: 1040px;
   margin: 0 auto;
@@ -136,7 +145,26 @@ button.ybr-toggle[aria-pressed="true"] { color: #261b12; border-color: #ffce9f; 
   border-radius: 2px;
   background: var(--ybr-accent);
 }
-::highlight(ybr-spoken) { color: #ffdbb7; }
+#ybr-panel .ybr-line[aria-current="true"] { color: var(--ybr-ink); }
+#ybr-panel .ybr-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border-radius: 6px;
+  pointer-events: none;
+  background: var(--ybr-accent);
+  /* The letters stay legible throughout the movement of the background. */
+  mix-blend-mode: difference;
+}
+#ybr-panel .ybr-wrapped .ybr-line::highlight(ybr-spoken) { color: #241a12; background: #ffd1a4; }
+@media (prefers-reduced-motion: no-preference) {
+  #ybr-panel .ybr-line { transition: color 180ms ease-out; }
+}
+@media (forced-colors: active) {
+  #ybr-panel .ybr-marker { display: none; }
+  #ybr-panel .ybr-line::highlight(ybr-spoken) { color: HighlightText; background: Highlight; }
+}
 #ybr-panel .ybr-notice {
   display: flex;
   flex: 1;
@@ -154,6 +182,8 @@ button.ybr-toggle:focus-visible, #ybr-panel :focus-visible { outline: 2px solid 
 #ybr-panel .ybr-viewport:focus-visible { outline-offset: -3px; }
 @media (max-width: 680px) {
   button.ybr-toggle { gap: 4px; padding: 0 8px; min-height: 30px; font-size: 12px; }
-  #ybr-panel .ybr-header { gap: 8px; padding: 10px 14px; }
+  #ybr-panel .ybr-header { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+  #ybr-panel .ybr-heading { flex-basis: 12em; }
+  #ybr-panel .ybr-close { margin-left: auto; }
   #ybr-panel .ybr-lines { padding-left: 26px; padding-right: 22px; }
 }

@@ -1,6 +1,6 @@
 {
   "name": "knigi-v-takt-browser-tests",
   "private": true,
-  "scripts": { "test": "node --test fullscreen-chapter.test.cjs" },
+  "scripts": { "test": "node --test" },
   "devDependencies": { "playwright-core": "1.65.2" }
 }

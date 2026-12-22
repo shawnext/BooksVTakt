@@ -1,0 +1,23 @@
+Vosk for BooksVTakt
+Apache License 2.0 (see LICENSE in this directory)
+
+vosk.wasm and runtime.js are from @lichess-org/vosk-browser 0.0.3,
+the Lichess fork of Ciaran O'Reilly's vosk-browser, built with Vosk
+(Alpha Cephei), Kaldi and Emscripten.
+https://github.com/lichess-org/vosk-browser
+https://github.com/ccoreilly/vosk-browser
+https://github.com/alphacep/vosk-api
+https://registry.npmjs.org/@lichess-org/vosk-browser/-/vosk-browser-0.0.3.tgz
+SHA-256 4ffa35538ce5f0ab1d9ddad12553405f475e97c1fe734f8b4a5cfad2fec58fa4
+
+BooksVTakt changes to dist/vosk.worker.js (runtime.js)
+Only the LoadVosk loader is retained. The generated Embind and Emval
+invokers in craftInvokerFunction and __emval_get_method_caller are
+replaced with closures so the extension does not evaluate JavaScript
+strings. The WebAssembly binary is unchanged.
+
+Russian model vosk-model-small-ru-0.22, Alpha Cephei
+https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+SHA-256 961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4
+Repacked without changing the model files, from the extracted directory
+tar --sort=name --mtime=@0 --owner=0 --group=0 -czf vosk-model-small-ru-0.22.tar.gz vosk-model-small-ru-0.22
